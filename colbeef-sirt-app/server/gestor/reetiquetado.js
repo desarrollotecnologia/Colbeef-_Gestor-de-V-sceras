@@ -89,26 +89,36 @@ function esDecomisoTipoCompleto(dec, tipo) {
 
 /**
  * Texto Detalle en etiqueta (política operativa):
- * - Cabeza / VB / VR: solo si el decomiso es del tipo completo → "Decomiso de {tipo}"
- * - Patas y Manos: sí detalla pata/mano concreta
- * - Parcial en Cabeza o vísceras: no pone Detalle
+ * - Cabeza: solo si va completa → "Decomiso de Cabeza"
+ * - Patas y Manos: detalla pata/mano concreta
+ * - VB / VR: órgano concreto (Hígado, …) o, si va completa, "Decomiso de Visceras …"
  */
 function textoDetalleEtiqueta(dec, tipo) {
   if (!dec || !tipo) return '';
   const tipoNorm = String(tipo).trim();
   if (!tiposDecomisoSet(dec).has(tipoNorm)) return '';
 
-  if (tipoNorm === 'Patas y Manos') {
+  const detallePartesConcretas = () => {
     const especificas = partesEspecificasDeTipo(dec, tipoNorm);
     if (especificas.length) return `Decomiso de ${especificas.join(', ')}`;
     const partes = partesDecomisoDeTipo(dec, tipoNorm);
     if (partes.length) return `Decomiso de ${partes.join(', ')}`;
     const subs = subproductosDecomisoDeTipo(dec, tipoNorm).filter((s) => s !== tipoNorm);
     if (subs.length) return `Decomiso de ${subs.join(', ')}`;
-    return `Decomiso de ${tipoNorm}`;
+    return '';
+  };
+
+  if (tipoNorm === 'Patas y Manos') {
+    return detallePartesConcretas() || `Decomiso de ${tipoNorm}`;
   }
 
-  // Cabeza, Visceras Blancas, Visceras Rojas: solo completo, sin subparte.
+  if (tipoNorm === 'Visceras Blancas' || tipoNorm === 'Visceras Rojas') {
+    // Completa tiene prioridad de texto de paquete; si es parcial, el órgano puntual.
+    if (esDecomisoTipoCompleto(dec, tipoNorm)) return `Decomiso de ${tipoNorm}`;
+    return detallePartesConcretas();
+  }
+
+  // Cabeza: solo completa, sin subparte.
   if (!esDecomisoTipoCompleto(dec, tipoNorm)) return '';
   return `Decomiso de ${tipoNorm}`;
 }
