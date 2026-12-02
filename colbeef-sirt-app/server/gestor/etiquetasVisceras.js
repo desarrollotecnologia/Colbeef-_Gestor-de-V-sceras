@@ -235,20 +235,33 @@ export function layoutEtiqueta(et) {
         36
       ),
     },
+    // Fechas un poco más arriba para dejar sitio al Detalle de decomiso debajo.
     {
       tipo: 'texto',
       x: b3,
-      y: y0 + 100,
+      y: y0 + 88,
       h: 16,
       texto: `F.B: ${fb}`,
     },
     {
       tipo: 'texto',
       x: b3,
-      y: y0 + 124,
+      y: y0 + 108,
       h: 16,
       texto: `F.V: ${fv}`,
     },
+    ...(et.detalleDecomiso
+      ? [
+          {
+            tipo: 'texto',
+            x: b3,
+            y: y0 + 130,
+            h: 15,
+            w: 18,
+            texto: corto(`Detalle: ${zplTxt(et.detalleDecomiso)}`, 36),
+          },
+        ]
+      : []),
     // Bloque 4 — cliente / OPL / despacho + pie / sexo / consecutivo
     {
       tipo: 'texto',
@@ -297,19 +310,6 @@ export function layoutEtiqueta(et) {
         c4
       ),
     },
-    // Solo en la manilla de la parte con decomiso completo.
-    ...(et.detalleDecomiso
-      ? [
-          {
-            tipo: 'texto',
-            x: b4,
-            y: y0 + 142,
-            h: 15,
-            w: 18,
-            texto: corto(`Detalle: ${zplTxt(et.detalleDecomiso)}`, c4),
-          },
-        ]
-      : []),
   ];
   return elementos.filter((e) => e.texto);
 }
