@@ -255,10 +255,10 @@ export function layoutEtiqueta(et) {
           {
             tipo: 'texto',
             x: b3,
-            y: y0 + 130,
-            h: 15,
-            w: 18,
-            texto: corto(`Detalle: ${zplTxt(et.detalleDecomiso)}`, 36),
+            y: y0 + 128,
+            h: 18,
+            w: 22,
+            texto: corto(`Detalle: ${zplTxt(et.detalleDecomiso)}`, 34),
           },
         ]
       : []),
