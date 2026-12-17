@@ -194,7 +194,8 @@ export function construirIndiceDecomisosVw(vwFilas) {
       const sub = mapTipoProductoNombre(parte);
       e.tipos.add(sub);
       if (!e.partes.includes(parte)) e.partes.push(parte);
-      if (sub && !e.subproductos.includes(sub)) e.subproductos.push(sub);
+      // Guardar el nombre original de SIRT (órgano o paquete), no solo el tipo mapeado.
+      if (!e.subproductos.includes(parte)) e.subproductos.push(parte);
       if (!e.productos.includes(parte)) e.productos.push(parte);
     }
   });
@@ -237,11 +238,27 @@ export function decomisoInfoUnificado(mapaSai, indiceVw, idRaw) {
 }
 
 export function mapTipoProductoNombre(nombre) {
-  const n = String(nombre || '').toLowerCase();
+  const n = String(nombre || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
   if (n.includes('cabeza')) return 'Cabeza';
   if (n.includes('pata') || n.includes('mano')) return 'Patas y Manos';
   if (n.includes('blanc')) return 'Visceras Blancas';
   if (n.includes('roj')) return 'Visceras Rojas';
+  // Órganos de víscera blanca (p. ej. chunchulla) no deben caer en el default de rojas.
+  if (
+    /intestino|chunchull|mondongo|rumen|librillo|redecilla|cuajar|omaso|abomaso|reticulo|panza|estomago|tripa|ciego|colon/.test(
+      n
+    )
+  ) {
+    return 'Visceras Blancas';
+  }
+  if (
+    /higado|corazon|pulmon|rinon|bazo|traquea|diafragma|pancreas|lengua/.test(n)
+  ) {
+    return 'Visceras Rojas';
+  }
   if (n.includes('visc')) return 'Visceras Rojas';
   return 'Visceras Rojas';
 }

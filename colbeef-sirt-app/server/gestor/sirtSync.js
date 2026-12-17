@@ -486,23 +486,26 @@ export async function fetchReporteDecomisosRows(range = {}) {
 export async function fetchDecomisosAnimalesVw(range = {}) {
   const { from, to, lookbackDias } = rangoDecomisosAutomatico(range);
   const sql = `
-    SELECT DISTINCT ON (TRIM(vd.codigo_animal::text))
+    SELECT DISTINCT ON (TRIM(vd.codigo_animal::text), TRIM(vd.tipo_parte::text))
       TRIM(vd.codigo_animal::text) AS codigo_animal,
       TRIM(vd.tipo_parte::text) AS tipo_parte,
       vd.fecha_registro
     FROM trazabilidad_proceso.vw_decomisos vd
     WHERE vd.fecha_registro::date BETWEEN $1::date AND $2::date
       AND NULLIF(TRIM(vd.codigo_animal::text), '') IS NOT NULL
-    ORDER BY TRIM(vd.codigo_animal::text), vd.fecha_registro DESC
+    ORDER BY TRIM(vd.codigo_animal::text), TRIM(vd.tipo_parte::text), vd.fecha_registro DESC
     LIMIT 50000
   `;
   const { rows } = await query(sql, [from, to]);
+  const animalesUnicos = new Set(
+    rows.map((r) => String(r.codigo_animal || '').trim().toLowerCase()).filter(Boolean)
+  ).size;
   return {
     rows,
     desde: from,
     hasta: to,
     lookbackDias,
-    animalesUnicos: rows.length,
+    animalesUnicos,
   };
 }
 

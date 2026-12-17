@@ -64,34 +64,73 @@ function subproductosDecomisoDeTipo(dec, tipo) {
   )];
 }
 
+function esPuestoInspeccionDecomiso(nombre) {
+  return /inspecci[oó]n/i.test(String(nombre || ''));
+}
+
+function esNombrePaqueteTipo(nombre, tipo) {
+  const n = String(nombre || '').trim();
+  const tipoNorm = String(tipo || '').trim();
+  if (!n || !tipoNorm) return false;
+  if (n === tipoNorm) return true;
+  const low = n
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  if (tipoNorm === 'Visceras Blancas') return /visceras?\s*blanc/.test(low);
+  if (tipoNorm === 'Visceras Rojas') return /visceras?\s*roj/.test(low);
+  if (tipoNorm === 'Cabeza') return low === 'cabeza' || /\bcabeza\s+completa\b/.test(low);
+  if (tipoNorm === 'Patas y Manos') return /patas?\s*y\s*manos/.test(low);
+  return false;
+}
+
+/** Nombres SIRT del tipo (órgano, pata/mano o paquete), sin puesto de inspección. */
+function nombresDecomisoDeTipo(dec, tipo) {
+  const tipoNorm = String(tipo || '').trim();
+  if (!dec || !tipoNorm) return [];
+  const todos = [...(dec.subproductos || []), ...(dec.partes || []), ...(dec.productos || [])];
+  return [...new Set(
+    todos
+      .map((x) => String(x || '').trim())
+      .filter((x) => {
+        if (!x || esPuestoInspeccionDecomiso(x)) return false;
+        return mapTipoProductoNombre(x) === tipoNorm || x === tipoNorm;
+      })
+  )];
+}
+
+/** Órganos / patas / manos concretas, no el nombre del paquete. */
+function organosDecomisoDeTipo(dec, tipo) {
+  const tipoNorm = String(tipo || '').trim();
+  return nombresDecomisoDeTipo(dec, tipo).filter((n) => !esNombrePaqueteTipo(n, tipoNorm));
+}
+
 /** Partes concretas (mano/pata/órgano) distintas del nombre del tipo. */
 function partesEspecificasDeTipo(dec, tipo) {
-  const tipoNorm = String(tipo || '').trim();
-  return partesDecomisoDeTipo(dec, tipo).filter((p) => p !== tipoNorm);
+  return organosDecomisoDeTipo(dec, tipo);
 }
 
 /**
  * ¿Decomiso del paquete/órgano completo?
- * - Sin subpartes puntuales en SIRT, o
- * - La parte declara el tipo entero, o
- * - El texto trae completa/entero.
+ * Si SIRT nombra un órgano (chunchulla, hígado…) es parcial, aunque también
+ * aparezca el puesto de inspección de vísceras blancas/rojas.
  */
 function esDecomisoTipoCompleto(dec, tipo) {
   if (!dec || !tiposDecomisoSet(dec).has(String(tipo || '').trim())) return false;
-  const tipoNorm = String(tipo).trim();
-  const partes = partesDecomisoDeTipo(dec, tipo);
-  const especificas = partesEspecificasDeTipo(dec, tipo);
-  if (!especificas.length) return true;
-  if (partes.some((p) => p === tipoNorm)) return true;
-  const blob = especificas.join(' ').toLowerCase();
-  return /\bcompleta\b|\bcompleto\b|\bentera\b|\bentero\b/.test(blob);
+  const organos = organosDecomisoDeTipo(dec, tipo);
+  if (organos.length) return false;
+  const nombres = nombresDecomisoDeTipo(dec, tipo);
+  if (!nombres.length) return true;
+  const blob = nombres.join(' ').toLowerCase();
+  if (/\bcompleta\b|\bcompleto\b|\bentera\b|\bentero\b/.test(blob)) return true;
+  return nombres.some((n) => esNombrePaqueteTipo(n, tipo));
 }
 
 /**
  * Texto Detalle en etiqueta (política operativa):
  * - Cabeza: solo si va completa → "Decomiso de Cabeza"
  * - Patas y Manos: detalla pata/mano concreta
- * - VB / VR: órgano concreto (Hígado, …) o, si va completa, "Decomiso de Visceras …"
+ * - VB / VR: órgano concreto (Chunchulla, Hígado…) o, si va completa, "Decomiso de Visceras …"
  */
 function textoDetalleEtiqueta(dec, tipo) {
   if (!dec || !tipo) return '';
@@ -99,12 +138,8 @@ function textoDetalleEtiqueta(dec, tipo) {
   if (!tiposDecomisoSet(dec).has(tipoNorm)) return '';
 
   const detallePartesConcretas = () => {
-    const especificas = partesEspecificasDeTipo(dec, tipoNorm);
-    if (especificas.length) return `Decomiso de ${especificas.join(', ')}`;
-    const partes = partesDecomisoDeTipo(dec, tipoNorm);
-    if (partes.length) return `Decomiso de ${partes.join(', ')}`;
-    const subs = subproductosDecomisoDeTipo(dec, tipoNorm).filter((s) => s !== tipoNorm);
-    if (subs.length) return `Decomiso de ${subs.join(', ')}`;
+    const organos = organosDecomisoDeTipo(dec, tipoNorm);
+    if (organos.length) return `Decomiso de ${organos.join(', ')}`;
     return '';
   };
 
@@ -113,7 +148,6 @@ function textoDetalleEtiqueta(dec, tipo) {
   }
 
   if (tipoNorm === 'Visceras Blancas' || tipoNorm === 'Visceras Rojas') {
-    // Completa tiene prioridad de texto de paquete; si es parcial, el órgano puntual.
     if (esDecomisoTipoCompleto(dec, tipoNorm)) return `Decomiso de ${tipoNorm}`;
     return detallePartesConcretas();
   }
